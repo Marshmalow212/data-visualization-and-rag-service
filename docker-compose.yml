@@ -1,0 +1,85 @@
+services:
+  db:
+    container_name: data-pipeline-db
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: arxiv
+    ports:
+      - "6110:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    container_name: data-pipeline-ollama
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "6111:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ollama-init:
+    container_name: data-pipeline-ollama-init
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        ollama pull gemma2:2b-instruct-q4_0 &&
+        ollama pull nomic-embed-text
+    restart: "no"
+
+  chroma:
+    container_name: data-pipeline-chroma
+    image: chromadb/chroma:latest
+    restart: unless-stopped
+    profiles: ["chroma"]
+    ports:
+      - "6112:8000"
+    volumes:
+      - chroma-data:/chroma/chroma
+
+  api:
+    container_name: data-pipeline-api
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    ports:
+      - "6113:8000"
+    volumes:
+      - .:/app
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level ${LOG_LEVEL}"
+
+volumes:
+  pgdata:
+  ollama-data:
+  chroma-data:
+
+networks:
+  default:
+    name: data-pipeline
