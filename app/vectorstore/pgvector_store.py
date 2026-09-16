@@ -1,8 +1,8 @@
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import PaperEmbedding
+from app.models import Paper, PaperEmbedding
 from app.vectorstore.base import Embedding, VectorMatch, VectorStore
 
 
@@ -26,16 +26,7 @@ class PgVectorStore(VectorStore):
         await self._session.commit()
 
     async def query(self, embedding: Embedding, top_k: int) -> list[VectorMatch]:
-        distance = PaperEmbedding.embedding.cosine_distance(embedding)
-        result = await self._session.execute(
-            select(
-                PaperEmbedding.paper_id,
-                PaperEmbedding.metadata_,
-                distance.label("distance"),
-            )
-            .order_by(distance)
-            .limit(top_k)
-        )
+        result = await self._session.execute(self._query_statement(embedding, top_k))
         return [
             VectorMatch(
                 paper_id=row.paper_id,
@@ -45,6 +36,22 @@ class PgVectorStore(VectorStore):
             )
             for row in result.all()
         ]
+
+    @staticmethod
+    def _query_statement(embedding: Embedding, top_k: int) -> Select:
+        
+        distance = PaperEmbedding.embedding.cosine_distance(embedding)
+        return (
+            select(
+                PaperEmbedding.paper_id,
+                PaperEmbedding.metadata_,
+                distance.label("distance"),
+            )
+            .join(Paper, Paper.id == PaperEmbedding.paper_id)
+            .where(or_(Paper.doi.is_not(None), Paper.journal_ref.is_not(None)))
+            .order_by(distance)
+            .limit(top_k)
+        )
 
     async def delete_by_ids(self, paper_ids: list[int]) -> int:
         if not paper_ids:

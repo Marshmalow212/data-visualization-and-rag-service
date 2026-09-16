@@ -14,9 +14,9 @@ class Settings(BaseSettings):
     db_pool_timeout_seconds: float = 30.0
     db_pool_recycle_seconds: int = 1800
 
-    # Worker pools (None = Python's default: min(32, cpus + 4) threads / cpus processes)
-    thread_pool_max_workers: int | None = Field(default=None, ge=1)
-    process_pool_max_workers: int | None = Field(default=None, ge=1)
+    # Worker pools: threads for blocking I/O, processes for CPU-bound parsing
+    thread_pool_max_workers: int = Field(default=4, ge=1)
+    process_pool_max_workers: int = Field(default=2, ge=1)
 
     # Vector store
     vector_store: str = "pgvector"
@@ -26,9 +26,15 @@ class Settings(BaseSettings):
 
     # LLM provider
     llm_provider: str = "ollama"
+    llm_chat_provider: str | None = None
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "gemma2:2b-instruct-q4_0"
+    ollama_embed_concurrency: int = Field(default=4, ge=1)
     ollama_embed_model: str = "nomic-embed-text"
+    # Ollama Cloud (LLM_PROVIDER=ollama_cloud): chat only, embeddings stay local
+    ollama_cloud_base_url: str = "https://ollama.com"
+    ollama_cloud_api_key: str | None = None
+    ollama_cloud_chat_model: str = "gemma4:31b-cloud"
 
     # RAG
     rag_top_k: int = 5
@@ -57,3 +63,7 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def get_llm_chat_provider_name() -> str:
+    return get_settings().llm_chat_provider or None

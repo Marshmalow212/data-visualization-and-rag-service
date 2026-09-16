@@ -99,5 +99,6 @@ class EmbeddingService:
             "authors": ", ".join(paper.raw_metadata.get("authors", [])),
             "primary_category": paper.raw_metadata.get("primary_category") or "",
             "doi": paper.doi or "",
+            "journal_ref": paper.journal_ref or "",
             "link": f"https://arxiv.org/abs/{paper.arxiv_id}",
         }
