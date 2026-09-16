@@ -53,9 +53,11 @@ class IngestionService:
             while fetched < total:
                 page_size = min(max_results, total - fetched)
                 try:
-                    page = (
-                        await self._arxiv.query(categories, start=start + fetched, max_results=page_size).fetch()
-                    ).normalize().get()
+                    fetched_page = await self._arxiv.query(
+                        categories, start=start + fetched, max_results=page_size
+                    ).fetch()
+                    # Feed parsing + hashing is CPU-bound, so it runs in the process pool.
+                    page = (await fetched_page.normalize_in_process()).get()
                 except ArxivBadRequestError:
                     logger.error("arxiv rejected query params; stopping pagination")
                     break

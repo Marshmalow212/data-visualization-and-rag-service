@@ -16,6 +16,7 @@ def _paper(paper_id: int):
         title=f"Title {paper_id}",
         abstract=f"Abstract {paper_id}",
         doi=None,
+        journal_ref=None,
         raw_metadata={"authors": ["Jane Doe"], "primary_category": "cs.AI"},
     )
 

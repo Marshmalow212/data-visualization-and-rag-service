@@ -48,13 +48,17 @@ services:
 
   chroma:
     container_name: data-pipeline-chroma
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     restart: unless-stopped
-    profiles: ["chroma"]
     ports:
       - "6112:8000"
     volumes:
-      - chroma-data:/chroma/chroma
+      - chroma-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   api:
     container_name: data-pipeline-api
@@ -67,13 +71,15 @@ services:
         condition: service_healthy
       ollama-init:
         condition: service_completed_successfully
+      chroma:
+        condition: service_healthy
     ports:
-      - "6113:8000"
+      - "6113:3000"
     volumes:
       - .:/app
     command: >
       sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level ${LOG_LEVEL}"
+             uvicorn app.main:app --host 0.0.0.0 --port 3000 --reload --log-level ${LOG_LEVEL}"
 
 volumes:
   pgdata:
