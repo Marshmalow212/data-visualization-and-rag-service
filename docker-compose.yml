@@ -42,8 +42,8 @@ services:
     entrypoint: ["sh", "-c"]
     command:
       - >
-        ollama pull gemma2:2b-instruct-q4_0 &&
-        ollama pull nomic-embed-text
+        ollama pull ${OLLAMA_CHAT_MODEL} &&
+        ollama pull ${OLLAMA_EMBED_MODEL}
     restart: "no"
 
   api:

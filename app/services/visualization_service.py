@@ -11,6 +11,13 @@ class VisualizationService:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def all_stats(self, interval: str = "month", n: int = 10) -> dict:
+        return {
+            "papers_by_category_over_time": await self.papers_by_category_over_time(interval),
+            "top_categories": await self.top_categories(n),
+            "top_authors": await self.top_authors(n),
+        }
+
     async def papers_by_category_over_time(self, interval: str = "month") -> list[dict]:
         bucket = func.date_trunc(interval, Paper.published_date)
         stmt = (

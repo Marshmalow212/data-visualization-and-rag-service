@@ -15,14 +15,6 @@ settings = get_settings()
 
 
 class EmbeddingService:
-    """Drains the pending-vector queue: every row at TrainedStatus.PENDING.
-
-    It takes no input from ingestion — phase 1 commits PENDING before this
-    runs, so the queue already describes exactly what needs embedding, current
-    run and anything stranded by an earlier one alike. Rows are loaded a chunk
-    at a time so a large backlog costs bounded memory, old vectors are deleted
-    before new ones are written, and a paper reaches DONE only once its vector
-    is stored — which is what makes the drain safe to repeat."""
 
     def __init__(self, paper_repository: PaperRepository, llm_provider: LLMProvider, vector_store: VectorStore) -> None:
         self._papers = paper_repository
@@ -38,8 +30,6 @@ class EmbeddingService:
             return self._finish(started, removed=0, upserted=0, chunks=0)
 
         chunk_size = settings.embedding_chunk_size
-        # Allocated once and overwritten per chunk, so peak vector memory stays
-        # at chunk_size x dim regardless of how large the backlog is.
         buffer = np.empty((chunk_size, settings.embedding_dim), dtype=np.float32)
 
         removed = 0
@@ -90,10 +80,7 @@ class EmbeddingService:
 
     @staticmethod
     def _build_metadata(paper: Paper) -> dict:
-        """Source metadata carried alongside the embedding so /ask can show
-        where an answer came from without a DB round-trip. Pulled from
-        paper.raw_metadata (the full parsed arXiv entry) rather than the
-        authors/categories relationships, which aren't eagerly loaded here."""
+
         return {
             "title": paper.title,
             "authors": ", ".join(paper.raw_metadata.get("authors", [])),

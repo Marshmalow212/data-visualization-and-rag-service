@@ -1,6 +1,6 @@
 import logging
-import numpy as np
 
+from app.core.helpers import extract_json_from_response
 from app.config import get_settings
 from app.llm.base import LLMProvider
 from app.repositories.paper_repository import PaperRepository
@@ -54,7 +54,15 @@ When answering user queries:
 
     - Objective, concise, and academic.
 
-    - Simple summary to understand complex research, avoiding unnecessary jargon."""
+    - Simple summary to understand complex research, avoiding unnecessary jargon.
+## Important Output Format
+    - output should be in JSON format with the following structure:
+    {
+        "answer": "<your answer here>",
+        "sources": [<list of arxiv_ids of the papers used to ground the question only>]
+    }
+
+"""
 
 NO_MATCH_ANSWER = "I couldn't find any papers in the dataset relevant to that question."
 
@@ -67,11 +75,10 @@ class RAGService:
 
     async def ask(self, question: str) -> dict:
         [question_embedding] = await self._llm.embed([question])
-        logger.info(f'question embedding : {question_embedding}')
         matches = await self._vector_store.query(question_embedding, top_k=settings.rag_top_k)
+        logger.info(f'matches found : {matches}')
 
         matches = [m for m in matches if m.score >= settings.rag_min_similarity]
-        logger.info(f'matches found : {matches}')
         if not matches:
             return {"answer": NO_MATCH_ANSWER, "sources": []}
         
@@ -89,6 +96,12 @@ class RAGService:
 
         answer = await self._llm.chat(SYSTEM_PROMPT, user_prompt)
 
+        answer = extract_json_from_response(answer)
+
+        if answer is None or not isinstance(answer, dict) or "answer" not in answer:
+            logger.warning("LLM returned invalid JSON: %s", answer)
+            return {"answer": "LLM Response needs refinement.", "sources": []}
+
         sources = [
             {
                 "arxiv_id": m.arxiv_id,
@@ -100,6 +113,6 @@ class RAGService:
                 "link": m.metadata.get("link", ""),
                 "journal_ref": m.metadata.get("journal_ref", ""),
             }
-            for m in context_matches
+            for m in context_matches if m.arxiv_id in answer.get("sources", [])
         ]
-        return {"answer": answer, "sources": sources}
+        return {"answer": answer.get("answer", ""), "sources": sources}

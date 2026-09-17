@@ -130,12 +130,15 @@ async def test_adapter_normalize_in_process_matches_inline_normalize():
     processpool.shutdown()
 
 
-async def test_ollama_embed_runs_requests_concurrently_and_keeps_order():
+async def test_ollama_embed_runs_requests_concurrently_and_keeps_order(monkeypatch):
     import asyncio
 
     import httpx
 
-    from app.llm.ollama_provider import OllamaProvider
+    from app.llm.ollama_provider import OllamaProvider, settings
+
+    # Concurrency is capped at EMBEDDING_CHUNK_SIZE; shrink it below the batch to see the cap.
+    monkeypatch.setattr(settings, "embedding_chunk_size", 4)
 
     in_flight = 0
     peak = 0
@@ -144,15 +147,15 @@ async def test_ollama_embed_runs_requests_concurrently_and_keeps_order():
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        prompt = __import__("json").loads(request.content)["prompt"]
+        [prompt] = __import__("json").loads(request.content)["input"]
         # Later prompts finish first, so order must come from gather, not completion.
         await asyncio.sleep(0.05 / (int(prompt) + 1))
         in_flight -= 1
-        return httpx.Response(200, json={"embedding": [float(prompt)]})
+        return httpx.Response(200, json={"embeddings": [[float(prompt)] * settings.embedding_dim]})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://ollama")
     vectors = await OllamaProvider(http_client=client).embed([str(i) for i in range(8)])
     await client.aclose()
 
-    assert vectors == [[float(i)] for i in range(8)]
+    assert vectors == [[float(i)] * settings.embedding_dim for i in range(8)]
     assert 1 < peak <= 4
