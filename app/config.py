@@ -29,7 +29,6 @@ class Settings(BaseSettings):
     llm_chat_provider: str | None = None
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "gemma2:2b-instruct-q4_0"
-    ollama_embed_concurrency: int = Field(default=4, ge=1)
     ollama_embed_model: str = "qwen3-embedding:0.6b"
     # Ollama Cloud (LLM_PROVIDER=ollama_cloud): chat only, embeddings stay local
     ollama_cloud_base_url: str = "https://ollama.com"

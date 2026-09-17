@@ -1,5 +1,4 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -12,7 +11,6 @@ from app.routers import ingestion, rag, viz
 configure_logging()
 
 
-@asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await warm_up_pool()
     yield

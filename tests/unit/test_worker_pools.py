@@ -130,12 +130,15 @@ async def test_adapter_normalize_in_process_matches_inline_normalize():
     processpool.shutdown()
 
 
-async def test_ollama_embed_runs_requests_concurrently_and_keeps_order():
+async def test_ollama_embed_runs_requests_concurrently_and_keeps_order(monkeypatch):
     import asyncio
 
     import httpx
 
     from app.llm.ollama_provider import OllamaProvider, settings
+
+    # Concurrency is capped at EMBEDDING_CHUNK_SIZE; shrink it below the batch to see the cap.
+    monkeypatch.setattr(settings, "embedding_chunk_size", 4)
 
     in_flight = 0
     peak = 0
