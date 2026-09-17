@@ -7,13 +7,6 @@ settings = get_settings()
 
 
 class OllamaCloudProvider(OllamaProvider):
-    """Chat runs on Ollama Cloud (same /api/chat API, Bearer-key auth);
-    embeddings stay on the local Ollama server.
-
-    Embeddings are kept local because stored vectors must come from the same
-    model as query vectors — switching chat to the cloud must not invalidate
-    the existing index or require a full re-embed."""
-
     def __init__(
         self,
         http_client: httpx.AsyncClient | None = None,

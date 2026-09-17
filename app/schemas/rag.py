@@ -13,6 +13,7 @@ class AskSource(BaseModel):
     primary_category: str = ""
     doi: str = ""
     link: str = ""
+    journal_ref: str = ""
 
 
 class AskResponse(BaseModel):

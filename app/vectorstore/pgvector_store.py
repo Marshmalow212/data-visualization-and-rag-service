@@ -11,10 +11,6 @@ class PgVectorStore(VectorStore):
         self._session = session
 
     async def upsert(self, paper_id: int, arxiv_id: str, embedding: Embedding, metadata: dict) -> None:
-        # Core-level insert against the raw table (not the ORM class) — the
-        # ORM class's "metadata" attribute name is reserved by SQLAlchemy's
-        # own Base.metadata, so an ORM-enabled insert(PaperEmbedding) can't
-        # target the "metadata" column by that key.
         table = PaperEmbedding.__table__
         metadata = {**metadata, "arxiv_id": arxiv_id}
         stmt = insert(table).values(paper_id=paper_id, embedding=embedding, metadata=metadata)

@@ -37,8 +37,8 @@ class Settings(BaseSettings):
     ollama_cloud_chat_model: str = "gemma4:31b-cloud"
 
     # RAG
-    rag_top_k: int = 5
-    rag_min_similarity: float = 0.3
+    rag_top_k: int = 20
+    rag_min_similarity: float = 0.7
 
     # Embedding
     # Papers per chunk. One reusable (chunk_size x embedding_dim) float32 buffer

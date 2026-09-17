@@ -22,16 +22,6 @@ class IngestionService:
         self._categories = CategoryRepository(session)
 
     async def run(self, categories: list[str], start: int, max_results: int, total: int) -> dict:
-        """Paginate through arXiv results and upsert into the DB.
-
-        Idempotent: papers are keyed on arxiv_id alone (arXiv's own unique
-        identifier), so re-running never duplicates rows. Every fetched paper
-        is written, so fields outside metadata_hash stay current; only rows
-        whose metadata_hash changed are flipped to TrainedStatus.PENDING.
-
-        Nothing is handed to phase 2 directly — committing PENDING *is* the
-        handoff, which is also what lets an interrupted run be picked up later.
-        """
         started = time.monotonic()
         if self._arxiv is None:
             raise RuntimeError("IngestionService.run() requires an ArxivAdapter")
@@ -47,6 +37,7 @@ class IngestionService:
         upserted = 0
         pages = 0
         flagged = 0
+        skipped = 0
         progress = tqdm(total=total, desc="phase 1 ingestion", unit="paper", leave=False)
 
         try:
@@ -62,7 +53,7 @@ class IngestionService:
                     logger.error("arxiv rejected query params; stopping pagination")
                     break
 
-                if not page["records"]:
+                if not page["entry_count"]:
                     logger.info("no more entries returned; stopping pagination")
                     break
 
@@ -73,23 +64,26 @@ class IngestionService:
 
                 await self._session.commit()
 
-                fetched += len(page["records"])
+                fetched += page["entry_count"]
+                skipped += page["entry_count"] - len(page["records"])
                 pages += 1
-                progress.update(len(page["records"]))
+                progress.update(page["entry_count"])
                 if page["total_results"] and (start + fetched) >= page["total_results"]:
                     break
         finally:
             progress.close()
 
         logger.info(
-            "phase 1 (ingestion) end in %.2fs — summary: pages=%d fetched=%d upserted=%d flagged_for_embedding=%d",
+            "phase 1 (ingestion) end in %.2fs — summary: pages=%d fetched=%d skipped=%d upserted=%d "
+            "flagged_for_embedding=%d",
             time.monotonic() - started,
             pages,
             fetched,
+            skipped,
             upserted,
             flagged,
         )
-        return {"fetched": fetched, "upserted": upserted, "flagged_for_embedding": flagged}
+        return {"fetched": fetched, "skipped": skipped, "upserted": upserted, "flagged_for_embedding": flagged}
 
     async def _upsert_paper(self, record: dict) -> tuple[Paper, bool]:
         authors = [await self._authors.get_or_create(name) for name in record["authors"]]
