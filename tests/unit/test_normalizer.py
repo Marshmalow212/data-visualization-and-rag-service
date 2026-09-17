@@ -14,7 +14,7 @@ def _raw(**overrides) -> dict:
         "published": datetime(2021, 1, 1, tzinfo=timezone.utc),
         "updated": datetime(2021, 1, 2, tzinfo=timezone.utc),
         "doi": None,
-        "journal_ref": "",
+        "journal_ref": "J. Base 1 (2021)",
     }
     base.update(overrides)
     return base
@@ -37,9 +37,20 @@ def test_normalize_record_keeps_raw_metadata_json_serializable():
 
 
 def test_normalize_record_treats_empty_strings_as_none():
-    record = normalize_record(_raw(journal_ref="", doi=""))
+    record = normalize_record(_raw(journal_ref="", doi="10.1000/xyz"))
     assert record["journal_ref"] is None
+    record = normalize_record(_raw(doi=""))
     assert record["doi"] is None
+
+
+def test_normalize_record_skips_paper_without_doi_or_journal_ref():
+    assert normalize_record(_raw(doi=None, journal_ref=None)) is None
+    assert normalize_record(_raw(doi="", journal_ref="")) is None
+
+
+def test_normalize_record_keeps_paper_with_either_reference():
+    assert normalize_record(_raw(doi="10.1000/xyz", journal_ref=None)) is not None
+    assert normalize_record(_raw(doi=None, journal_ref="J. Foo 12 (2024)")) is not None
 
 
 def test_metadata_hash_matches_direct_computation():

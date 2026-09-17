@@ -17,6 +17,7 @@
     <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
     <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
     <arxiv:primary_category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <arxiv:journal_ref>J. Sample Res. 1 (2021)</arxiv:journal_ref>
     <link title="pdf" href="http://arxiv.org/pdf/2101.00001v2" rel="related"/>
   </entry>
 </feed>
