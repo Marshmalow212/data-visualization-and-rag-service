@@ -30,20 +30,18 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "gemma2:2b-instruct-q4_0"
     ollama_embed_concurrency: int = Field(default=4, ge=1)
-    ollama_embed_model: str = "nomic-embed-text"
+    ollama_embed_model: str = "qwen3-embedding:0.6b"
     # Ollama Cloud (LLM_PROVIDER=ollama_cloud): chat only, embeddings stay local
     ollama_cloud_base_url: str = "https://ollama.com"
     ollama_cloud_api_key: str | None = None
     ollama_cloud_chat_model: str = "gemma4:31b-cloud"
 
     # RAG
-    rag_top_k: int = 20
-    rag_min_similarity: float = 0.7
+    rag_top_k: int = 10
+    rag_min_similarity: float = 0.5
 
     # Embedding
-    # Papers per chunk. One reusable (chunk_size x embedding_dim) float32 buffer
-    # is allocated per run, so peak memory is bounded by this, not by corpus size.
-    embedding_chunk_size: int = 64
+    embedding_chunk_size: int = 24
 
     # arXiv ingestion
     arxiv_base_url: str = "https://export.arxiv.org/api/query"
