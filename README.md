@@ -65,6 +65,7 @@ safe: papers are updated in place, and only changed papers are re-embedded.
 - Small local models limit answer quality.
 - Changing the embedding model requires re-embedding every paper.
 - No authentication or rate limiting.
+- Reciprocal Rank Fusion (RRF) is not implemented to rerank the RAG results.
 
 ## Future Improvement Plans
 
@@ -73,3 +74,4 @@ safe: papers are updated in place, and only changed papers are re-embedded.
 - Add a command to re-embed papers after changing the model.
 - Improve search with better text cleanup and hybrid keyword and vector search.
 - Add an evaluation suite to measure answer quality.
+- Rerank RAG results with an RRF alpha formula to improve accuracy.
