@@ -46,20 +46,6 @@ services:
         ollama pull nomic-embed-text
     restart: "no"
 
-  chroma:
-    container_name: data-pipeline-chroma
-    image: chromadb/chroma:1.5.9
-    restart: unless-stopped
-    ports:
-      - "6112:8000"
-    volumes:
-      - chroma-data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   api:
     container_name: data-pipeline-api
     build: .
@@ -71,8 +57,6 @@ services:
         condition: service_healthy
       ollama-init:
         condition: service_completed_successfully
-      chroma:
-        condition: service_healthy
     ports:
       - "6113:3000"
     volumes:
@@ -84,7 +68,6 @@ services:
 volumes:
   pgdata:
   ollama-data:
-  chroma-data:
 
 networks:
   default:

@@ -3,6 +3,9 @@ from collections.abc import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import get_settings
+import logging
+
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
@@ -26,6 +29,8 @@ async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 async def warm_up_pool() -> None:
     """Open the minimum number of connections up front instead of on first use."""
     conns = [await engine.connect() for _ in range(settings.db_pool_min_size)]
+    if len(conns) > 0:
+        logger.info(f'Warm up pool: {len(conns)} database connections in pool successfully opened for check')
     for conn in conns:
         await conn.close()
 

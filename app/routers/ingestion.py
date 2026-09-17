@@ -38,8 +38,7 @@ async def _run_ingestion_job(categories: list[str], start: int, max_results: int
             embedding_service = EmbeddingService(PaperRepository(session), llm_provider, vector_store)
             embed_result = await embedding_service.run()
 
-        # Phase 2 drains the whole pending queue, so anything it embedded beyond
-        # what this run flagged was stranded by an earlier run that died.
+
         recovered = max(0, embed_result["upserted"] - result["flagged_for_embedding"])
         if recovered:
             logger.warning("recovered %d paper(s) left PENDING by an earlier run", recovered)

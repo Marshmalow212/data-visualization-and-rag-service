@@ -21,11 +21,6 @@ class ArxivBadRequestError(Exception):
 
 
 class ArxivAdapter(BaseAdapter):
-    """Throttled (≤1 request / 3s), retrying adapter for the arXiv Atom API.
-
-        page = (await adapter.query(["cs.AI"], start=0, max_results=100).fetch()).normalize().get()
-        # -> {"records": [...], "total_results": int}
-    """
 
     normalizer = ArxivNormalizer()
 

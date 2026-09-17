@@ -136,3 +136,27 @@ async def test_bibliographic_change_updates_row_without_re_embedding(sqlite_sess
     papers = (await sqlite_session.execute(select(Paper))).scalars().all()
     assert papers[0].doi == "10.1000/xyz"
     assert papers[0].trained_status == TrainedStatus.DONE
+
+
+async def test_pagination_continues_past_a_page_of_skipped_papers(sqlite_session):
+    """A page whose entries all lack doi and journal_ref yields no records, but
+    must neither end pagination nor stall the start offset."""
+    no_refs = FIXTURE.replace("<arxiv:journal_ref>J. Sample Res. 1 (2021)</arxiv:journal_ref>", "").replace(
+        "<opensearch:totalResults>1</opensearch:totalResults>", "<opensearch:totalResults>2</opensearch:totalResults>"
+    )
+    kept = FIXTURE.replace("2101.00001", "2101.00002").replace(
+        "<opensearch:totalResults>1</opensearch:totalResults>", "<opensearch:totalResults>2</opensearch:totalResults>"
+    )
+    starts: list[int] = []
+
+    async def fake_get(url: str, params: dict, **kwargs) -> FakeResponse:
+        starts.append(params["start"])
+        return FakeResponse(no_refs if params["start"] == 0 else kept)
+
+    service = IngestionService(sqlite_session, ArxivAdapter(throttle_seconds=0, http_get=fake_get))
+    result = await service.run(categories=["cs.AI"], start=0, max_results=1, total=10)
+
+    assert starts == [0, 1]
+    assert result == {"fetched": 2, "skipped": 1, "upserted": 1, "flagged_for_embedding": 1}
+    papers = (await sqlite_session.execute(select(Paper))).scalars().all()
+    assert [p.arxiv_id for p in papers] == ["2101.00002"]

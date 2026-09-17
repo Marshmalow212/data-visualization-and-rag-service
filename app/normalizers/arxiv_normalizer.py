@@ -7,10 +7,6 @@ import feedparser
 
 from app.normalizers.base import BaseNormalizer
 
-# The fields that identify a paper and drive its embedding, which is built from
-# "title: abstract". Bibliographic fields that arXiv fills in later — doi,
-# journal_ref, cross-listed categories — are deliberately excluded so a purely
-# bibliographic revision doesn't trigger a re-embed.
 HASHED_FIELDS = (
     "arxiv_id",
     "title",
@@ -69,14 +65,12 @@ def parse_entry(entry: feedparser.FeedParserDict) -> dict:
     }
 
 
-def normalize_record(raw: dict) -> dict:
-    """Normalize a parsed arXiv entry into the shape IngestionService expects.
+def normalize_record(raw: dict) -> dict | None:
+    doi = raw.get("doi") or None
+    journal_ref = raw.get("journal_ref") or None
+    if doi is None and journal_ref is None:
+        return None
 
-    - Whitespace-clean title/abstract
-    - Deduplicate authors/categories while preserving order
-    - Missing doi/journal_ref stay None (never empty string)
-    - Derive metadata_hash for change detection / re-embed gating
-    """
     record = {
         "arxiv_id": raw["arxiv_id"],
         "title": clean_text(raw["title"]),
@@ -86,8 +80,8 @@ def normalize_record(raw: dict) -> dict:
         "categories": _dedupe(raw["categories"]),
         "published_date": raw["published"],
         "updated_date": raw["updated"],
-        "doi": raw.get("doi") or None,
-        "journal_ref": raw.get("journal_ref") or None,
+        "doi": doi,
+        "journal_ref": journal_ref,
         "raw_metadata": {
             **raw,
             "title": clean_text(raw["title"]),
@@ -102,11 +96,17 @@ def normalize_record(raw: dict) -> dict:
 
 class ArxivNormalizer(BaseNormalizer):
     def normalize(self, raw: str) -> dict:
-        """Atom XML page -> {"records": [...], "total_results": int}."""
+        """Atom XML page -> {"records": [...], "entry_count": int, "total_results": int}.
+
+        entry_count is the number of entries arXiv returned, including ones
+        normalize_record skipped; pagination must advance by it, not by
+        len(records), or skipped papers would shift the start offset."""
         feed = feedparser.parse(raw)
         if feed.bozo and not feed.entries:
             raise MalformedFeedError(str(feed.bozo_exception))
+        records = (normalize_record(parse_entry(e)) for e in feed.entries)
         return {
-            "records": [normalize_record(parse_entry(e)) for e in feed.entries],
+            "records": [r for r in records if r is not None],
+            "entry_count": len(feed.entries),
             "total_results": int(feed.feed.get("opensearch_totalresults", 0)),
         }

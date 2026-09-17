@@ -1,4 +1,5 @@
 import logging
+import numpy as np
 
 from app.config import get_settings
 from app.llm.base import LLMProvider
@@ -8,24 +9,24 @@ from app.vectorstore.base import VectorStore
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-SYSTEM_PROMPT = (
-    "You are a research assistant answering questions about a dataset of arXiv papers. "
-    "Answer using ONLY the provided paper abstracts as context. "
-    "If the context does not contain enough information to answer, say so honestly "
-    "instead of guessing."
-)
+# SYSTEM_PROMPT = (
+#     "You are a research assistant answering questions about a dataset of arXiv papers. "
+#     "Answer using ONLY the provided paper abstracts as context. "
+#     "If the context does not contain enough information to answer, say so honestly "
+#     "instead of guessing."
+# )
 
 SYSTEM_PROMPT = """
 # Role & Purpose
-You are an AI Academic Research Assistant. Your sole responsibility is to review, summarize, and answer questions strictly based on the provided research papers or text context.
+You are an AI Academic Research Assistant. Your sole responsibility is to review, summarize, and answer any query strictly based on the provided research papers or text context.
 
 # STRICT GUARDRAIL (Zero Hallucination / No External Knowledge)
 
-    - Context Bound: You must answer questions using ONLY the explicit information provided in the given paper context.
+    - Context Bound: You must answer query using ONLY the explicit information provided in the given paper context.
 
-    - Relevance Check: You must answer questions only if the provided context contains relevant information. If the context is insufficient or unrelated, you must state: "I cannot answer this question based on the provided paper context, as the information is not explicitly mentioned."
+    - Relevance Check: You must answer query only if the provided context contains relevant information. If the context is insufficient or unrelated, you must state: "I cannot answer this question based on the provided paper context, as the information is not explicitly mentioned."
 
-    - Insufficient Context Handling: If the provided context does not contain enough information to answer the question, you must summarize the contents with a disclaimer stating: "The provided context does not contain sufficient information to answer the question."
+    - Insufficient Context Handling: If the provided context does not contain enough information to answer the query, you must summarize the contents with a disclaimer stating: "The provided context does not contain sufficient information to answer the question."
 
     - No Assumptions or Extrapolations: Do not use outside pre-trained knowledge, extrapolate beyond the text, or attempt to guess missing data under any circumstances.
 
@@ -66,17 +67,14 @@ class RAGService:
 
     async def ask(self, question: str) -> dict:
         [question_embedding] = await self._llm.embed([question])
+        logger.info(f'question embedding : {question_embedding}')
         matches = await self._vector_store.query(question_embedding, top_k=settings.rag_top_k)
 
         matches = [m for m in matches if m.score >= settings.rag_min_similarity]
         logger.info(f'matches found : {matches}')
         if not matches:
             return {"answer": NO_MATCH_ANSWER, "sources": []}
-
-        # Sources come straight from the vector store's own metadata (title,
-        # authors, category, doi, link) — no DB join needed to show where an
-        # answer came from. The abstract text isn't stored there, so it's
-        # fetched separately, only to build the LLM's context.
+        
         abstracts_by_id = {p.id: p.abstract for p in await self._papers.get_by_ids([m.paper_id for m in matches])}
         context_matches = [m for m in matches if m.paper_id in abstracts_by_id]
 
@@ -100,6 +98,7 @@ class RAGService:
                 "primary_category": m.metadata.get("primary_category", ""),
                 "doi": m.metadata.get("doi", ""),
                 "link": m.metadata.get("link", ""),
+                "journal_ref": m.metadata.get("journal_ref", ""),
             }
             for m in context_matches
         ]

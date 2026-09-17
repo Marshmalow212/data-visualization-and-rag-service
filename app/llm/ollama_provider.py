@@ -21,8 +21,6 @@ class OllamaProvider(LLMProvider):
             await self._client.aclose()
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        # Requests are pure network I/O, so they run concurrently on the event
-        # loop (no threads needed), capped so Ollama isn't flooded.
         semaphore = asyncio.Semaphore(settings.ollama_embed_concurrency)
 
         async def embed_one(text: str) -> list[float]:
